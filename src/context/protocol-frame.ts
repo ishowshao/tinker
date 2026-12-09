@@ -52,6 +52,7 @@ export type CanonicalMessageRecord =
       readonly content: string;
       readonly attachments?: readonly UserImageAttachment[];
       readonly origin: "user";
+      readonly source?: "task_completion";
     })
   | (CanonicalMessageBase & {
       readonly role: "assistant";

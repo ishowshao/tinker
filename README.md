@@ -16,6 +16,7 @@ This does not pretend that any model has infinite tokens or guarantee that it wi
   - `Delete` — Delete one existing regular file without directory or symlink support
   - `Bash` — Run foreground, background, and PTY shell commands with per-task working directories
   - `UpdatePlan` — Track a complete ordered task plan and its progress
+  - `ContinueOnTask` — In service sessions, register a follow-up for a background Bash task. Its completion starts a new turn in the same conversation, even with the TUI detached. Pass a null instruction to cancel the follow-up. A service restart interrupts pending work.
   - `TaskList` / `TaskOutput` / `TaskInput` / `TaskStop` — Inspect, interact with, and stop long-running shell tasks
   - `WebSearch` — Search the web via Exa API
   - `WebFetch` — Fetch and refine web page content (local, browser, or Exa backend)

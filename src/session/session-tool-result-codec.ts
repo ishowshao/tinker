@@ -40,6 +40,7 @@ export function decodeStoredToolRawResult(value: unknown): ToolRawResult {
       "grep",
       "bash",
       "update_plan",
+      "task_continuation",
       "task_list",
       "task_output",
       "task_input",

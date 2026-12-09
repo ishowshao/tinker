@@ -687,6 +687,7 @@ describe("Recall session selection", () => {
         "AND t.status <> 'open'",
       );
       expect(previous).not.toBe(trigger.sql);
+      db.exec("DROP TABLE task_completion_messages");
       db.exec("DROP TRIGGER context_revisions_validate_insert");
       db.exec(previous);
       db.query("UPDATE session_meta SET schema_fingerprint = ?").run(

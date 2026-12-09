@@ -34,6 +34,7 @@ export type UserImageAttachment = ImageAssetRef & {
 };
 
 export type UserMessage = {
+  readonly source?: "task_completion";
   readonly role: "user";
   readonly content: string;
   readonly attachments?: readonly UserImageAttachment[];

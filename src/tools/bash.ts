@@ -29,6 +29,7 @@ export type BashToolOptions = {
   workspaceRoot: string;
   cwdState: CwdState;
   taskManager: ShellTaskManager;
+  supportsContinuation?: boolean;
   defaultTimeoutMs?: number;
   maxTimeoutMs?: number;
 };
@@ -54,8 +55,10 @@ export function createBashToolExecutor(options: BashToolOptions): ToolExecutor {
         "Use TaskOutput to inspect progress, then decide whether to keep waiting or stop it with TaskStop. " +
         "Use run_in_background=true for persistent processes such as dev servers and watch commands, " +
         "or when you have independent work to do while a command runs. " +
-        "For finite commands whose result is needed next, such as builds, tests, and checks, " +
-        "prefer foreground execution when no independent work remains. " +
+        (options.supportsContinuation
+          ? "For a long finite task, you can run it in the background, call ContinueOnTask with its ID and your plan, then finish the turn. "
+          : "For finite commands whose result is needed next, such as builds, tests, and checks, " +
+            "prefer foreground execution when no independent work remains. ") +
         "Set a sufficient foreground timeout; the call returns as soon as the command finishes.",
       parameters: {
         type: "object",

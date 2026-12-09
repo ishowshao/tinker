@@ -12,6 +12,7 @@ export type RemoteMessage = {
   turnStatus: string;
   createdAt: string;
   name?: string;
+  source?: "task_completion";
   toolCallId?: string;
   toolCalls?: { id: string; name: string; arguments: string }[];
 };
@@ -25,10 +26,15 @@ export type RemoteHistoryPage = {
 /** A read-only canonical projection; open tails are legal and never synthesized. */
 export class RemoteHistoryReader {
   private readonly database: Database;
+  private readonly messageSelect: string;
   constructor(databasePath: string, sessionId: SessionId, workspaceRoot: string) {
     this.database = new Database(databasePath, { readonly: true, strict: true });
     try {
-      verifyReadableSessionSchema(this.database, sessionId);
+      const current =
+        verifyReadableSessionSchema(this.database, sessionId) === "current";
+      this.messageSelect = current
+        ? "SELECT m.*, t.status AS turn_status, tc.message_id AS task_completion FROM messages m JOIN turns t USING(turn_id) LEFT JOIN task_completion_messages tc USING(message_id)"
+        : MESSAGE_SELECT;
       const identity = this.database
         .query("SELECT session_id, workspace_root FROM session_meta")
         .get() as { session_id: string; workspace_root: string } | null;
@@ -49,7 +55,7 @@ export class RemoteHistoryReader {
   page(before = Number.MAX_SAFE_INTEGER, limit = 80): RemoteHistoryPage {
     const rows = this.database
       .query(
-        `${MESSAGE_SELECT} WHERE m.role <> 'system' AND m.ordinal < ? ORDER BY m.ordinal DESC LIMIT ?`,
+        `${this.messageSelect} WHERE m.role <> 'system' AND m.ordinal < ? ORDER BY m.ordinal DESC LIMIT ?`,
       )
       .all(before, limit + 1) as MessageRow[];
     const hasMore = rows.length > limit;
@@ -65,7 +71,7 @@ export class RemoteHistoryReader {
     return (
       this.database
         .query(
-          `${MESSAGE_SELECT} WHERE m.role <> 'system' AND m.ordinal > ? ORDER BY m.ordinal`,
+          `${this.messageSelect} WHERE m.role <> 'system' AND m.ordinal > ? ORDER BY m.ordinal`,
         )
         .all(ordinal) as MessageRow[]
     ).map(projectMessage);
@@ -108,6 +114,7 @@ export class RemoteHistoryReader {
 const MESSAGE_SELECT =
   "SELECT m.*, t.status AS turn_status FROM messages m JOIN turns t ON t.turn_id = m.turn_id";
 type MessageRow = {
+  task_completion?: string;
   message_id: string;
   ordinal: number;
   role: RemoteMessage["role"];
@@ -124,6 +131,7 @@ function projectMessage(row: MessageRow): RemoteMessage {
     id: row.message_id,
     ordinal: row.ordinal,
     role: row.role,
+    ...(row.task_completion ? { source: "task_completion" as const } : {}),
     text: row.content ?? "",
     turnId: row.turn_id,
     turnStatus: row.turn_status,

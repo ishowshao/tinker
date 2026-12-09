@@ -303,7 +303,11 @@ class DefaultRuntimeSession implements RuntimeSession {
         this.createToolCall(iteration, toolCallNumber),
       finishIterationForContinuation: (iteration) =>
         this.finishIterationForContinuation(iteration),
-      append: (event) => this.append(event),
+      append: async (event) => {
+        await this.append(event);
+        if (event.type === "bash.task.finished")
+          input.taskContinuations?.finished(event.data.task);
+      },
       ...(input.assistantTextDeltaSink === undefined
         ? {}
         : {
@@ -454,6 +458,7 @@ class DefaultRuntimeSession implements RuntimeSession {
       session.tooling = dependencies.createTooling({
         workspaceRoot: store.workspaceRoot,
         ...(input.homeRoot === undefined ? {} : { homeRoot: input.homeRoot }),
+        setTaskContinuation: input.taskContinuations?.set,
         runtimeSession: session.context,
         historyReader: store.historyReader(),
         imageAssetStore: assetStore,

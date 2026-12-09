@@ -266,6 +266,7 @@ export function decodeMessage(
         content: stringFromSql(row.content, "content"),
         ...(attachments === undefined ? {} : { attachments }),
         origin: "user",
+        ...(row.task_completion ? { source: "task_completion" as const } : {}),
       } as const;
       validateUserMessage({
         role: "user",

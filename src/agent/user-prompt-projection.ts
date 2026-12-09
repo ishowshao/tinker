@@ -6,6 +6,7 @@ export const MAX_TIMELINE_PROMPT_CODE_POINTS = 4_000;
 
 export type UserPromptProjection = {
   readonly version: 1;
+  readonly source?: "task_completion";
   readonly text: string;
   readonly images: readonly {
     readonly label: string;
@@ -19,6 +20,7 @@ export function projectUserMessage(message: UserMessage): UserPromptProjection {
   validateUserMessage(message);
   return Object.freeze({
     version: 1,
+    ...(message.source ? { source: message.source } : {}),
     text: message.content,
     images: Object.freeze(
       (message.attachments ?? []).map((attachment) =>
@@ -54,6 +56,7 @@ export function truncateUserPromptProjection(
   const images = projection.images.filter((image) => image.range.end <= end);
   return Object.freeze({
     version: 1,
+    ...(projection.source ? { source: projection.source } : {}),
     text: `${chars.slice(0, end).join("")}\n…`,
     images: Object.freeze(images),
     omittedImageCount:

@@ -251,6 +251,7 @@ function formatToolRawResult(call: ToolCall, raw: ToolRawResult): string[] {
     case "wait":
     case "ask_user":
     case "mcp":
+    case "task_continuation":
     case "generic":
       return [];
     default:

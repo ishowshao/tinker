@@ -15,6 +15,7 @@ import { createGlobToolExecutor } from "./glob";
 import { createGrepToolExecutor } from "./grep";
 import { createReadToolExecutor } from "./read";
 import { createRecallGetToolExecutor, createRecallSearchToolExecutor } from "./recall";
+import { createContinueOnTaskTool, type SetTaskContinuation } from "./continue-on-task";
 import { createTaskListToolExecutor } from "./task-list";
 import { createTaskInputToolExecutor } from "./task-input";
 import { createTaskOutputToolExecutor } from "./task-output-tool";
@@ -179,6 +180,7 @@ export function createDefaultTooling(options: {
   maxReadContentBytes?: number;
   exaApiKey?: string;
   webFetchRefiner?: Refiner;
+  setTaskContinuation?: SetTaskContinuation;
   taskStopGraceMs?: number;
   skillCatalog?: SkillCatalogSnapshot;
   skillCoordinator?: SkillActivationCoordinator;
@@ -313,12 +315,17 @@ export function createDefaultTooling(options: {
       workspaceRoot: options.workspaceRoot,
       cwdState,
       taskManager,
+      supportsContinuation: !!options.setTaskContinuation,
       defaultTimeoutMs: toolingConfig.bashDefaultTimeoutMs,
       maxTimeoutMs: toolingConfig.bashMaxTimeoutMs,
     }),
   );
   registry.register(createUpdatePlanToolExecutor());
   registry.register(createWaitToolExecutor());
+  if (options.setTaskContinuation)
+    registry.register(
+      createContinueOnTaskTool(taskManager, options.setTaskContinuation),
+    );
   registry.register(createTaskListToolExecutor({ taskManager }));
   registry.register(createTaskOutputToolExecutor({ taskManager }));
   registry.register(createTaskInputToolExecutor({ taskManager }));

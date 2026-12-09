@@ -33,7 +33,11 @@ import {
 import { type ManagedSessionRecord, RemoteServiceStore } from "../remote/service-store";
 import { RemoteSyncHub } from "../remote/sync-hub";
 
+import type { TaskContinuationHost } from "../tools/continue-on-task";
+import type { ShellTaskSnapshot } from "../tools/bash-task";
+
 export type HostedRuntimeFactory = ((input: {
+  taskContinuations?: TaskContinuationHost;
   record: ManagedSessionRecord;
   lease?: SessionLease;
   sink: EventSink & AssistantTextDeltaSink;
@@ -70,6 +74,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
   private reader?: RemoteHistoryReader;
   private projection?: TuiProjectionStore;
   private opening?: Promise<void>;
+  private readonly awaitingTask = new Map<string, OperationReceipt>();
   private readonly queue: OperationReceipt[] = [];
   private active?: {
     receipt: OperationReceipt;
@@ -142,6 +147,10 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
     try {
       await this.resources?.load();
       const opened = await this.factory({
+        taskContinuations: {
+          set: (task, instruction) => this.setTaskContinuation(task, instruction),
+          finished: (task) => this.deliverTaskCompletion(task),
+        },
         record: this.record,
         sink: this,
         lease: this.lease,
@@ -307,6 +316,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
       this.stopping ||
       this.suspending ||
       this.maintenance ||
+      this.awaitingTask.size ||
       this.active ||
       this.queue.length ||
       !this.runtime?.canSwitchSession()
@@ -418,6 +428,78 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
     }
   }
 
+  private setTaskContinuation(
+    task: ShellTaskSnapshot,
+    instruction: string | null,
+  ): string {
+    this.assertAvailable();
+    const previous = this.store.taskContinuation(this.id, task.taskId);
+    if (previous && previous.status !== "cancelled" && previous.status !== "accepted")
+      throw new Error("This task continuation has already started or finished.");
+    const index = previous
+      ? this.queue.findIndex((entry) => entry.requestId === previous.requestId)
+      : -1;
+    if (previous && this.active?.receipt.requestId === previous.requestId)
+      throw new Error("This task continuation has already started.");
+    if (instruction === null) {
+      if (previous?.status === "accepted") {
+        if (index >= 0) this.queue.splice(index, 1);
+        this.updateReceipt(previous, { status: "cancelled" });
+        this.awaitingTask.delete(task.taskId);
+      }
+      return "Follow-up cancelled. Task execution is unaffected.";
+    }
+    const taskContinuation = { taskId: task.taskId, instruction, ready: false };
+    const receipt =
+      previous?.status === "accepted"
+        ? this.updateReceipt(previous, { taskContinuation })
+        : this.store.accept(
+            {
+              kind: "prompt",
+              requestId: randomUUID(),
+              sessionId: this.id,
+              prompt: instruction,
+            },
+            "runtime",
+            this.id,
+            undefined,
+            taskContinuation,
+          );
+    if (index >= 0) this.queue.splice(index, 1);
+    this.awaitingTask.set(task.taskId, receipt);
+    this.deliverTaskCompletion(task);
+    return "Follow-up registered. You may finish this turn.";
+  }
+
+  private deliverTaskCompletion(task: ShellTaskSnapshot): void {
+    if (this.stopping || task.status === "running" || task.status === "stopping")
+      return;
+    const receipt = this.awaitingTask.get(task.taskId);
+    if (
+      receipt?.status !== "accepted" ||
+      !receipt.taskContinuation ||
+      receipt.taskContinuation.ready
+    )
+      return;
+    const continuation = receipt.taskContinuation;
+    const detail =
+      task.exitCode !== undefined
+        ? ` (exit ${task.exitCode})`
+        : task.signal
+          ? ` (${task.signal})`
+          : "";
+    const prompt = `Background task ${task.taskId} ${task.status}${detail}.
+Your previously registered plan: ${continuation.instruction}
+Follow the user's latest instructions. Use TaskOutput for the task log.`;
+    this.awaitingTask.delete(task.taskId);
+    this.enqueue(
+      this.updateReceipt(receipt, {
+        prompt,
+        taskContinuation: { ...continuation, ready: true },
+      }),
+    );
+  }
+
   enqueue(receipt: OperationReceipt): void {
     this.queue.push(receipt);
     if (!this.active) this.activity.status = "accepted";
@@ -433,7 +515,8 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
   }
   private pump(): void {
     if (this.active || this.stopping) return;
-    const receipt = this.queue.shift();
+    const humanIndex = this.queue.findIndex((entry) => !entry.taskContinuation);
+    const [receipt] = this.queue.splice(Math.max(0, humanIndex), 1);
     if (!receipt) return;
     const active = {
       receipt,
@@ -463,6 +546,9 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
         userMessage: {
           role: "user",
           content: active.receipt.prompt!,
+          ...(active.receipt.taskContinuation
+            ? { source: "task_completion" as const }
+            : {}),
           ...(active.receipt.attachments
             ? { attachments: active.receipt.attachments }
             : {}),
@@ -520,6 +606,15 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
           if (input.kind === "stop") {
             if (this.active?.receipt.requestId === input.targetRequestId)
               this.active.controller.abort();
+            const target = this.store.get(input.targetRequestId);
+            if (
+              target.taskContinuation &&
+              this.awaitingTask.get(target.taskContinuation.taskId)?.requestId ===
+                target.requestId
+            ) {
+              this.updateReceipt(target, { status: "cancelled" });
+              this.awaitingTask.delete(target.taskContinuation.taskId);
+            }
             const index = this.queue.findIndex(
               (op) => op.requestId === input.targetRequestId,
             );
@@ -712,6 +807,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
       !this.suspending &&
       !this.connections &&
       !this.active &&
+      !this.awaitingTask.size &&
       !this.queue.length &&
       !this.maintenance &&
       !this.controls &&
@@ -721,6 +817,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
   get busy(): boolean {
     return (
       !!this.active ||
+      !!this.awaitingTask.size ||
       !!this.queue.length ||
       !!this.maintenance ||
       !!this.controls ||
@@ -816,6 +913,14 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
   private async performClose(): Promise<void> {
     this.stopping = true;
     this.saveResidentState();
+    for (const receipt of this.awaitingTask.values()) {
+      this.updateReceipt(receipt, {
+        status: "interrupted",
+        error:
+          "Service interrupted while waiting for background task completion. Task outcome unknown.",
+      });
+    }
+    this.awaitingTask.clear();
     const interrupted = this.active?.receipt;
     this.active?.controller.abort();
     for (const receipt of this.queue.splice(0))

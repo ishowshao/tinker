@@ -241,6 +241,7 @@ export type CommonRuntimeSessionInput = {
   toolingConfig?: PublicToolingConfig;
   memorySearch?: ToolExecutor;
   memoryCreate?: ToolExecutor;
+  taskContinuations?: import("../tools/continue-on-task").TaskContinuationHost;
   enableTurnUndo?: boolean;
   enableAskUser?: boolean;
   enableProviderRetryPrompt?: boolean;

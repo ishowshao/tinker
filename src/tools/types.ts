@@ -613,6 +613,7 @@ export type ToolRawResultByKind = {
   grep: GrepRawResult;
   bash: BashRawResult;
   update_plan: UpdatePlanRawResult;
+  task_continuation: { ok: true; message: string } | { ok: false; error: string };
   task_list: TaskListRawResult;
   task_output: TaskOutputRawResult;
   task_input: TaskInputRawResult;

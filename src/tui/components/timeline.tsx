@@ -35,7 +35,13 @@ export function TimelineRow(props: { item: TimelineItem }) {
 
     return (
       <Box flexDirection="column" marginY={1}>
-        <TimelineLabel label={item.label} />
+        <TimelineLabel
+          label={
+            item.userPrompt?.source === "task_completion"
+              ? "task completion"
+              : item.label
+          }
+        />
         {item.userPrompt === undefined ? (
           <Text color={colorForStatus(item.status)}>{formatTimelineItem(item)}</Text>
         ) : (

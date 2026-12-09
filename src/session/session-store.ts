@@ -69,6 +69,7 @@ import {
   SESSION_SCHEMA_VERSION,
   upgradeActiveTurnRetirementContract,
   upgradeRecallIndexContract,
+  upgradeTaskCompletionContract,
   verifyReadableSessionSchema,
   verifyRecallIndex,
   verifySessionSchema,
@@ -386,6 +387,7 @@ export class SessionStore implements SessionLedgerCommitter {
         upgradeRecallIndexContract(database!),
       );
       runTransaction(database, () => upgradeActiveTurnRetirementContract(database!));
+      runTransaction(database, () => upgradeTaskCompletionContract(database!));
       verifySessionSchema(database, input.sessionId);
       const store = new SessionStore(database, lease, {
         sessionId: input.sessionId,
@@ -891,7 +893,9 @@ export class SessionStore implements SessionLedgerCommitter {
       .all()
       .map(decodeFrame);
     const messages = this.database
-      .query("SELECT * FROM messages ORDER BY ordinal")
+      .query(
+        "SELECT m.*, tc.message_id AS task_completion FROM messages m LEFT JOIN task_completion_messages tc USING(message_id) ORDER BY ordinal",
+      )
       .all()
       .map((row) => {
         const record = recordFromSql(row, "message");

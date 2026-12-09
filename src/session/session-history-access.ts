@@ -78,7 +78,7 @@ export function createSessionHistoryAccess(input: {
           database.exec("PRAGMA busy_timeout = 250");
           const result = database.transaction(() => {
             throwIfTurnCancelled(signal);
-            if (verifyReadableSessionSchema(database, sessionId) !== "current") {
+            if (verifyReadableSessionSchema(database, sessionId) === "migratable") {
               throw new RecallSessionError(
                 "RECALL_SESSION_UNSUPPORTED",
                 "Selected session requires migration; Recall does not upgrade history.",

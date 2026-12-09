@@ -310,6 +310,7 @@ export class InMemorySessionLedger implements SessionLedger {
       role: "user",
       turnId: input.turn.turnId,
       content: input.userMessage.content,
+      ...(input.userMessage.source ? { source: input.userMessage.source } : {}),
       ...(input.userMessage.attachments === undefined
         ? {}
         : {

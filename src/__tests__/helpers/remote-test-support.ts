@@ -38,13 +38,19 @@ export async function remoteFixture(
   await mkdir(workspace);
   const store = await RemoteServiceStore.open(path.join(root, "service"));
   let factoryCalls = 0;
-  const factory: HostedRuntimeFactory = async ({ record, sink, lease }) => {
+  const factory: HostedRuntimeFactory = async ({
+    record,
+    sink,
+    lease,
+    taskContinuations,
+  }) => {
     factoryCalls += 1;
     await beforeOpen?.(record);
     const sessionId = parseSessionId(record.id);
     const runtime = await createRuntimeSession(
       {
         sessionLease: lease,
+        taskContinuations,
         workspaceRoot: workspace,
         homeRoot: root,
         ...(record.initialized

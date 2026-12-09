@@ -123,6 +123,11 @@ export function insertMessage(
       message.origin,
       message.createdAt,
     );
+  if (message.role === "user" && message.source === "task_completion") {
+    database
+      .query("INSERT INTO task_completion_messages VALUES (?)")
+      .run(message.messageId);
+  }
   if (message.role === "user" && message.attachments !== undefined) {
     insertMessageImageAttachments(database, message);
   }

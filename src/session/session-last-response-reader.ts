@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { contentHash } from "../context/protocol-frame";
 import type { SessionId } from "../ids/runtime-id";
 import { SessionError, sessionOpenError, sessionReadError } from "./session-errors";
-import { verifySessionSchema } from "./session-schema";
+import { verifyReadableSessionSchema } from "./session-schema";
 import { decodeStoredToolCalls, resolveSessionDatabasePath } from "./session-store";
 
 const OPERATION = "read_last_assistant_response";
@@ -43,7 +43,7 @@ function readResponse(
   input: { workspaceRoot: string; sessionId: SessionId },
 ): string | undefined {
   try {
-    verifySessionSchema(database, input.sessionId);
+    verifyReadableSessionSchema(database, input.sessionId);
     const metaRows = database
       .query("SELECT session_id, workspace_root FROM session_meta")
       .all() as Array<Record<string, unknown>>;

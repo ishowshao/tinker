@@ -183,6 +183,7 @@ describe("session schema identity", () => {
       database.query("INSERT INTO message_fts(message_fts) VALUES ('rebuild')").run();
       database.exec("DROP TRIGGER context_revisions_validate_insert");
       database.exec(previousRevisionTriggerSql);
+      database.exec("DROP TABLE task_completion_messages");
       database.exec("DROP TRIGGER session_meta_monotonic_update");
       database
         .query("UPDATE session_meta SET schema_fingerprint = ? WHERE singleton = 1")
@@ -245,6 +246,7 @@ describe("session schema identity", () => {
       expect(previousTriggerSql).not.toBe(revisionTrigger.sql);
       database.exec("DROP TRIGGER context_revisions_validate_insert");
       database.exec(previousTriggerSql);
+      database.exec("DROP TABLE task_completion_messages");
       database.exec("DROP TRIGGER session_meta_monotonic_update");
       database
         .query("UPDATE session_meta SET schema_fingerprint = ? WHERE singleton = 1")
@@ -291,6 +293,7 @@ describe("session schema identity", () => {
           "SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'session_meta_monotonic_update'",
         )
         .get() as { sql: string };
+      database.exec("DROP TABLE task_completion_messages");
       database.exec("DROP TRIGGER session_meta_monotonic_update");
       database
         .query("UPDATE session_meta SET schema_fingerprint = ? WHERE singleton = 1")

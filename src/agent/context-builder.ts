@@ -39,7 +39,8 @@ export class ContextBuilder {
     const messages = input.compiled.entries.map((entry) => entry.message);
     if (input.candidateUserMessage !== undefined) {
       validateUserMessage(input.candidateUserMessage);
-      messages.push(input.candidateUserMessage);
+      const { role, content, attachments } = input.candidateUserMessage;
+      messages.push({ role, content, ...(attachments ? { attachments } : {}) });
     }
     return Object.freeze({
       canonical: input.canonical,

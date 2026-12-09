@@ -84,6 +84,8 @@ export class ObservationBuilder {
         return textObservation(renderWaitObservation(input.raw));
       case "ask_user":
         return textObservation(renderAskUserObservation(input.raw));
+      case "task_continuation":
+        return textObservation(input.raw.ok ? input.raw.message : input.raw.error);
       case "task_list":
         return textObservation(renderTaskListObservation(input.raw));
       case "task_output":

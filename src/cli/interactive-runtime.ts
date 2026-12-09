@@ -21,6 +21,7 @@ import {
 
 type InteractiveRuntimeInput = {
   sessionLease?: CreateRuntimeSessionInput["sessionLease"];
+  taskContinuations?: CreateRuntimeSessionInput["taskContinuations"];
   config: RunnerConfig;
   workspaceRoot: string;
   homeRoot?: string;
@@ -47,6 +48,7 @@ export async function buildInteractiveRuntimeInput(
   const projectInstructions = await loadProjectInstructions(workspaceRoot);
   const skillCatalog = await loadSkillCatalog({ workspaceRoot });
   return {
+    taskContinuations: input.taskContinuations,
     sessionLease: input.sessionLease,
     workspaceRoot,
     ...(input.homeRoot === undefined ? {} : { homeRoot: input.homeRoot }),

@@ -56,6 +56,7 @@ export type RemoteOperationInput = { requestId: string } & (
 );
 
 export type OperationReceipt = {
+  taskContinuation?: { taskId: string; instruction: string; ready: boolean };
   shutdownInterrupted?: boolean;
   requestId: string;
   sessionId: string;

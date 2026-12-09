@@ -1030,6 +1030,7 @@ function toolRawResultSummary(name: string, args: unknown, raw: ToolRawResult): 
     case "ask_user":
       return base;
     case "mcp":
+    case "task_continuation":
     case "generic":
       return base;
     default:
@@ -1087,6 +1088,7 @@ function toolRawResultBashDetail(raw: ToolRawResult): Pick<TimelineItem, "bash">
     case "ask_user":
     case "skill":
     case "mcp":
+    case "task_continuation":
     case "generic":
       return {};
     default:
@@ -1133,6 +1135,7 @@ function toolRawResultDiff(
     case "ask_user":
     case "skill":
     case "mcp":
+    case "task_continuation":
     case "generic":
       return {};
     default:

@@ -21,7 +21,15 @@ const RECALL_FTS_SHADOW_OBJECTS = [
 
 const RECALL_FTS_CONFIG = [{ key: "version", value: 4 }] as const;
 
+const taskCompletionMessages: SchemaDefinition = {
+  type: "table",
+  name: "task_completion_messages",
+  sql: `CREATE TABLE task_completion_messages (
+    message_id TEXT PRIMARY KEY REFERENCES messages(message_id)
+  ) STRICT`,
+};
 const schemaDefinitions: readonly SchemaDefinition[] = [
+  taskCompletionMessages,
   {
     type: "table",
     name: "session_meta",
@@ -909,6 +917,12 @@ export const SESSION_SCHEMA_V10_FINGERPRINT = sha256(
   }),
 );
 
+const PRE_TASK_COMPLETION_FINGERPRINT =
+  "80aa64fc76b02d178f6916daeb6a2da9a0c4e0bcba935300d292f02fd843c9c6";
+const preTaskCompletionDefinitions = schemaDefinitions.filter(
+  (def) => def !== taskCompletionMessages,
+);
+
 const PRE_SPLIT_RECALL_SCHEMA_V9_FINGERPRINT =
   "27c61d806778689f88211b6eaa6dd9dc3a730dfd4133c862006140576b2ecd10";
 
@@ -923,7 +937,7 @@ const ACTIVE_TURN_RETIREMENT_TRIGGER_FRAGMENT = `AND (
               )`;
 
 const preActiveTurnRetirementSchemaDefinitions = replaceSchemaDefinitionSql(
-  schemaDefinitions,
+  preTaskCompletionDefinitions,
   "trigger",
   "context_revisions_validate_insert",
   (sql) =>
@@ -1066,11 +1080,27 @@ export function upgradeActiveTurnRetirementContract(database: Database): boolean
        WHERE singleton = 1 AND schema_fingerprint = ?`,
     )
     .run(
-      SESSION_SCHEMA_V10_FINGERPRINT,
+      PRE_TASK_COMPLETION_FINGERPRINT,
       PRE_ACTIVE_TURN_RETIREMENT_SCHEMA_V9_FINGERPRINT,
     );
   database.exec(metadataTrigger.sql);
   return true;
+}
+
+export function upgradeTaskCompletionContract(database: Database): void {
+  const meta = database
+    .query("SELECT schema_fingerprint FROM session_meta WHERE singleton = 1")
+    .get() as { schema_fingerprint: string };
+  if (meta.schema_fingerprint !== PRE_TASK_COMPLETION_FINGERPRINT) return;
+  const trigger = schemaDefinitions.find(
+    (entry) => entry.name === "session_meta_monotonic_update",
+  )!;
+  database.exec(taskCompletionMessages.sql);
+  database.exec("DROP TRIGGER session_meta_monotonic_update");
+  database
+    .query("UPDATE session_meta SET schema_fingerprint = ? WHERE singleton = 1")
+    .run(SESSION_SCHEMA_V10_FINGERPRINT);
+  database.exec(trigger.sql);
 }
 
 export function configureWritableDatabase(database: Database): void {
@@ -1119,7 +1149,7 @@ export function reinstallSessionCloneTriggers(database: Database): void {
 export function verifyReadableSessionSchema(
   database: Database,
   sessionId?: SessionId,
-): "current" | "migratable" {
+): "current" | "compatible" | "migratable" {
   verifySessionSchemaVersion(database, sessionId);
   const meta = database
     .query(
@@ -1141,10 +1171,13 @@ export function verifyReadableSessionSchema(
   }
 
   let expectedDefinitions: readonly SchemaDefinition[];
-  let compatibility: "current" | "migratable";
+  let compatibility: "current" | "compatible" | "migratable";
   if (meta.schema_fingerprint === SESSION_SCHEMA_V10_FINGERPRINT) {
     expectedDefinitions = schemaDefinitions;
     compatibility = "current";
+  } else if (meta.schema_fingerprint === PRE_TASK_COMPLETION_FINGERPRINT) {
+    expectedDefinitions = preTaskCompletionDefinitions;
+    compatibility = "compatible";
   } else if (
     meta.schema_fingerprint === PRE_ACTIVE_TURN_RETIREMENT_SCHEMA_V9_FINGERPRINT
   ) {

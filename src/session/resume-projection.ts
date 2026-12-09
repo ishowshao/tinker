@@ -22,7 +22,7 @@ import {
   validateTuiProjectionPolicy,
 } from "../tui/tui-projection-policy";
 import { SessionError } from "./session-errors";
-import { verifySessionSchema } from "./session-schema";
+import { verifyReadableSessionSchema } from "./session-schema";
 import {
   decodeStoredToolCalls,
   decodeStoredToolRawResult,
@@ -82,7 +82,8 @@ export class ResumeProjectionReader {
       safeIntegers: true,
     });
     try {
-      verifySessionSchema(database, input.sessionId);
+      const hasTaskSources =
+        verifyReadableSessionSchema(database, input.sessionId) === "current";
       const meta = database.query("SELECT * FROM session_meta").get() as Record<
         string,
         unknown
@@ -108,7 +109,9 @@ export class ResumeProjectionReader {
         .query(`SELECT * FROM turns${filter} ORDER BY turn_number DESC LIMIT ?`)
         .all(policy.recentTurnLimit)
         .reverse() as Array<Record<string, unknown>>;
-      const recentTurns = turns.map((turn) => projectTurn(database, turn, policy));
+      const recentTurns = turns.map((turn) =>
+        projectTurn(database, turn, policy, hasTaskSources),
+      );
       const last = recentTurns.at(-1);
       const terminal = terminalProjection(last);
       const context = decodeContextCompatibility(meta.session_compatibility_json);
@@ -163,6 +166,7 @@ function projectTurn(
   database: Database,
   row: Record<string, unknown>,
   policy: TuiProjectionPolicy,
+  hasTaskSources: boolean,
 ): TuiTurnProjection {
   const turnId = requireString(row.turn_id, "turn_id");
   const turnNumber = safeNumber(row.turn_number, "turn_number");
@@ -174,7 +178,11 @@ function projectTurn(
   const startedAt = timestamp(row.started_at, "started_at");
   const finishedAt = timestamp(row.finished_at, "finished_at");
   const messages = database
-    .query("SELECT * FROM messages WHERE turn_id = ? ORDER BY ordinal")
+    .query(
+      hasTaskSources
+        ? "SELECT m.*, tc.message_id AS task_completion FROM messages m LEFT JOIN task_completion_messages tc USING(message_id) WHERE turn_id = ? ORDER BY ordinal"
+        : "SELECT * FROM messages WHERE turn_id = ? ORDER BY ordinal",
+    )
     .all(turnId) as Array<Record<string, unknown>>;
   const promptRows = messages.filter((message) => message.role === "user");
   const prompt = promptRows[0];
@@ -361,6 +369,7 @@ function readUserPromptProjection(
   const message: UserMessage = Object.freeze({
     role: "user",
     content: text,
+    ...(prompt.task_completion ? { source: "task_completion" as const } : {}),
     ...(attachments.length === 0 ? {} : { attachments: Object.freeze(attachments) }),
   });
   validateUserMessage(message);

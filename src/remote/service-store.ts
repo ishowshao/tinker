@@ -68,7 +68,9 @@ export class RemoteServiceStore {
             ...receipt,
             status: "interrupted",
             error:
-              "The local service process stopped. This request will not be replayed automatically.",
+              receipt.taskContinuation && !receipt.taskContinuation.ready
+                ? "Service interrupted while waiting for background task completion. Task outcome unknown."
+                : "The local service process stopped. This request will not be replayed automatically.",
           });
         }
       }
@@ -131,12 +133,14 @@ export class RemoteServiceStore {
     device: string,
     sessionId: string,
     session?: ManagedSessionRecord,
+    taskContinuation?: OperationReceipt["taskContinuation"],
   ): OperationReceipt {
     const now = new Date().toISOString();
     const receipt: OperationReceipt = {
       requestId: input.requestId,
       kind: input.kind,
       sessionId,
+      ...(taskContinuation ? { taskContinuation } : {}),
       status: "accepted",
       createdAt: now,
       updatedAt: now,
@@ -159,6 +163,14 @@ export class RemoteServiceStore {
     })();
     return receipt;
   }
+  taskContinuation(sessionId: string, taskId: string): OperationReceipt | undefined {
+    const row = this.db
+      .query(`SELECT receipt FROM operations WHERE session_id = ?
+      AND json_extract(receipt, '$.taskContinuation.taskId') = ? ORDER BY rowid DESC LIMIT 1`)
+      .get(sessionId, taskId) as { receipt: string } | null;
+    return row ? (JSON.parse(row.receipt) as OperationReceipt) : undefined;
+  }
+
   get(id: string): OperationReceipt {
     const row = this.db
       .query("SELECT receipt FROM operations WHERE id = ?")
