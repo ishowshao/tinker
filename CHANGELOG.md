@@ -5,6 +5,20 @@ All notable user-facing changes to Tinker are documented here. The project follo
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-09
+
+### Added
+
+- In service-backed sessions, the agent can use `ContinueOnTask` to register
+  a follow-up for a background Bash task and finish the current turn. When
+  the command exits, Tinker starts a new turn in the same conversation with
+  the task status and the saved plan. You can keep chatting or detach the TUI
+  while the command runs. A pending follow-up can be changed or cancelled.
+- The timeline identifies task-triggered turns when live and after reconnecting.
+  Restarting the service interrupts pending follow-ups. Existing sessions
+  upgrade automatically when opened for writing. Use this version or later
+  to reopen upgraded sessions.
+
 ## [3.1.0] - 2026-10-24
 
 ### Changed
@@ -559,7 +573,8 @@ All notable user-facing changes to Tinker are documented here. The project follo
 - First formal npm release under the `tinker-agent` package name with the `tinker`
   executable.
 
-[Unreleased]: https://github.com/ishowshao/tinker/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/ishowshao/tinker/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/ishowshao/tinker/releases/tag/v3.2.0
 [3.1.0]: https://github.com/ishowshao/tinker/releases/tag/v3.1.0
 [3.0.0]: https://github.com/ishowshao/tinker/releases/tag/v3.0.0
 [2.13.0]: https://github.com/ishowshao/tinker/releases/tag/v2.13.0
