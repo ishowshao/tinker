@@ -5,6 +5,19 @@ All notable user-facing changes to Tinker are documented here. The project follo
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-14
+
+### Added
+
+- If you step away while Tinker asks a multiple-choice question, the agent
+  can continue after five minutes without treating any option as your answer.
+  The agent can set a shorter wait with the optional `timeoutSeconds` parameter.
+  Tinker limits the wait to 30–300 seconds.
+- The terminal shows a countdown. Moving between options with the up or down
+  arrow key restarts it. The timer keeps running if you disconnect from a
+  service session, and the timeline records when a question times out.
+  Bash confirmations still require an explicit decision.
+
 ## [3.2.0] - 2026-12-09
 
 ### Added
@@ -573,7 +586,8 @@ All notable user-facing changes to Tinker are documented here. The project follo
 - First formal npm release under the `tinker-agent` package name with the `tinker`
   executable.
 
-[Unreleased]: https://github.com/ishowshao/tinker/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/ishowshao/tinker/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/ishowshao/tinker/releases/tag/v3.3.0
 [3.2.0]: https://github.com/ishowshao/tinker/releases/tag/v3.2.0
 [3.1.0]: https://github.com/ishowshao/tinker/releases/tag/v3.1.0
 [3.0.0]: https://github.com/ishowshao/tinker/releases/tag/v3.0.0
