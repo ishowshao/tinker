@@ -16,7 +16,9 @@ test(
       async (harness) => {
         await waitForInitialFrame(harness);
         await submitPrompt(harness, "PTY_RETRY");
-        await harness.waitForScreen("Automatic retries exhausted.");
+        await harness.waitForScreen(
+          /Automatic retries exhausted\..*Retry again.*End this turn/s,
+        );
         expect(harness.screenText()).toContain("Retry again");
         expect(harness.screenText()).toContain("End this turn");
         expect(harness.screenText()).toContain("Waiting for your selection");
@@ -24,7 +26,9 @@ test(
         const mark = harness.markTranscript();
         await harness.press("enter");
         await harness.waitForTranscript("Attempt 4", { since: mark });
-        await harness.waitForScreen("Automatic retries exhausted.");
+        await harness.waitForScreen(
+          /Automatic retries exhausted\..*Retry again.*End this turn/s,
+        );
         await harness.press("enter");
         await harness.waitForScreen("PTY_RETRY_DONE");
         await quitTui(harness);
@@ -70,7 +74,9 @@ for (const decision of ["selection", "escape"] as const) {
         async (harness) => {
           await waitForInitialFrame(harness);
           await submitPrompt(harness, "PTY_RETRY");
-          await harness.waitForScreen("Automatic retries exhausted.");
+          await harness.waitForScreen(
+            /Automatic retries exhausted\..*Retry again.*End this turn/s,
+          );
           if (decision === "selection") {
             await harness.press("down");
             await harness.press("enter");
@@ -109,7 +115,9 @@ test(
       async (harness) => {
         await waitForInitialFrame(harness);
         await submitPrompt(harness, "PTY_RETRY");
-        await harness.waitForScreen("Automatic retries exhausted.");
+        await harness.waitForScreen(
+          /Automatic retries exhausted\..*Retry again.*End this turn/s,
+        );
         await harness.type("\u0003");
         expect(await harness.waitForExit(3_000)).toEqual({ code: 0, signal: null });
         const session = await onlyNonEmptySession(
