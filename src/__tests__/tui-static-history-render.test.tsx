@@ -202,6 +202,7 @@ function controller(store: TuiProjectionStore): TuiSessionController {
     resolveBashConfirmation: async () => undefined,
     askUser: () => askUser,
     subscribeAskUser: () => () => undefined,
+    resetAskUserTimeout: async () => undefined,
     resolveAskUser: async () => undefined,
     executeTurn: async () => ({
       status: "completed",

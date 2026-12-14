@@ -177,8 +177,13 @@ describe("tui components", () => {
   test("supports keyboard selection and dismissal for AskUser", async () => {
     const selections: number[] = [];
     let dismissed = 0;
+    let navigations = 0;
     const panel = render(
       <AskUser
+        deadlineMs={Date.now() + 30000}
+        onNavigate={() => {
+          navigations++;
+        }}
         question="Which scope?"
         options={[{ description: "Project" }, { description: "Global" }]}
         onSelect={(index) => selections.push(index)}
@@ -188,10 +193,12 @@ describe("tui components", () => {
       />,
     );
     expect(panel.lastFrame()).toContain("Tinker asks");
+    expect(panel.lastFrame()).toContain("Agent will decide in 30s");
     expect(panel.lastFrame()).toContain("❯ 1. Project");
     panel.stdin.write("\u001b[B");
     await Bun.sleep(10);
     expect(panel.lastFrame()).toContain("❯ 2. Global");
+    expect(navigations).toBe(1);
     panel.stdin.write("\r");
     await Bun.sleep(10);
     expect(selections).toEqual([1]);

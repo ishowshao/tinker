@@ -301,22 +301,20 @@ export function reduceTuiProjection(
         ),
       );
     case "tool.user_question.resolved":
+      // A timeout has no user answer. Show it on the tool row in live and resumed sessions.
+      if (event.data.outcome === "timed_out") return state;
       return updateActiveTurn(state, event, policy, (turn) =>
         appendTurnItem(turn, {
           id: `answer-${event.toolCallId}-${event.eventSequence}`,
           label: "answer",
           text:
-            event.data.outcome === "selected"
-              ? event.data.answer
-              : event.data.outcome === "dismissed"
-                ? "dismissed"
-                : "cancelled",
+            event.data.outcome === "selected" ? event.data.answer : event.data.outcome,
           status:
             event.data.outcome === "selected"
               ? "ok"
-              : event.data.outcome === "dismissed"
-                ? "info"
-                : "cancelled",
+              : event.data.outcome === "cancelled"
+                ? "cancelled"
+                : "info",
         }),
       );
     case "bash.task.backgrounded":
@@ -1028,7 +1026,9 @@ function toolRawResultSummary(name: string, args: unknown, raw: ToolRawResult): 
     case "wait":
       return raw.ok ? `${base} -> done` : base;
     case "ask_user":
-      return base;
+      return raw.ok && raw.outcome === "timed_out"
+        ? `${base} · timed out after ${raw.timeoutSeconds}s`
+        : base;
     case "mcp":
     case "task_continuation":
     case "generic":

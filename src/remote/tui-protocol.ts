@@ -25,7 +25,7 @@ export type RemoteTuiSnapshot = {
   timeline: TuiTimelineLog;
   promptScheduler: PromptSchedulerSnapshot;
   bashGuard: BashGuardSnapshot & { interactionId?: string };
-  askUser: AskUserSnapshot & { interactionId?: string };
+  askUser: AskUserSnapshot;
   providerRetry: ProviderRetrySnapshot;
   skills: RuntimeSkillsSnapshot;
   mcp: McpInventorySnapshot;

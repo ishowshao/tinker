@@ -414,6 +414,7 @@ function fakeRuntime(
     resolveProviderRetry: async () => undefined,
     askUser: () => ({}),
     subscribeAskUser: () => () => undefined,
+    resetAskUserTimeout: () => undefined,
     resolveAskUser: async () => undefined,
     dispose: async (reason) => {
       disposals.push(reason);

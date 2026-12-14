@@ -75,7 +75,8 @@ export type SessionClient<View> = {
     requestId: string,
     decision: ProviderRetryDecision,
   ) => Promise<void>;
-  askUser(): AskUserSnapshot & { interactionId?: string };
+  askUser(): AskUserSnapshot;
+  resetAskUserTimeout(interactionId: string): Promise<void>;
   subscribeAskUser(listener: () => void): () => void;
   resolveAskUser(response: AskUserResolution, interactionId?: string): Promise<void>;
 };

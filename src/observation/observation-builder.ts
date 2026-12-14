@@ -141,6 +141,13 @@ function renderAskUserObservation(raw: AskUserRawResult): string {
   if (!raw.ok) {
     return `AskUser failed: ${raw.error}`;
   }
+  if (raw.outcome === "timed_out") {
+    return `The user did not respond within ${raw.timeoutSeconds} seconds.
+
+Use your best judgment based on the user's original request and the available context. Choose the most reasonable course of action and continue working.
+
+Do not immediately repeat the same question.`;
+  }
   return raw.outcome === "selected"
     ? `User selected: ${raw.answer}`
     : "The user did not select an option. Decide how to proceed.";

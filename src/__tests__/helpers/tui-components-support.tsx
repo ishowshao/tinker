@@ -63,6 +63,7 @@ export function createSessionController(
     resolveBashConfirmation: async () => undefined,
     askUser: () => testAskUser,
     subscribeAskUser: () => () => undefined,
+    resetAskUserTimeout: async () => undefined,
     resolveAskUser: async () => undefined,
     admitTurn: async (userMessage, signal) => ({
       turnId: testRuntime.turn.turnId,

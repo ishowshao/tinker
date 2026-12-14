@@ -133,13 +133,16 @@ export type RuntimeSession = {
   ): Promise<void>;
   askUser(): AskUserSnapshot;
   subscribeAskUser(listener: () => void): () => void;
-  resolveAskUser(response: AskUserResolution): Promise<void>;
+  resetAskUserTimeout(interactionId: string): void;
+  resolveAskUser(response: AskUserResolution, interactionId?: string): Promise<void>;
   retainSessionLease(): SessionLease;
   dispose(reason: SessionDisposeReason): Promise<void>;
 };
 
 export type AskUserSnapshot = {
   readonly pending?: AskUserRequest;
+  readonly deadlineMs?: number;
+  readonly interactionId?: string;
 };
 
 export type AskUserResolution =

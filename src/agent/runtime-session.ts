@@ -729,8 +729,12 @@ class DefaultRuntimeSession implements RuntimeSession {
     return this.interactions.subscribeAskUser(listener);
   }
 
-  resolveAskUser(response: AskUserResolution): Promise<void> {
-    return this.interactions.resolveAskUser(response);
+  resetAskUserTimeout(interactionId: string): void {
+    this.interactions.resetAskUserTimeout(interactionId);
+  }
+
+  resolveAskUser(response: AskUserResolution, interactionId?: string): Promise<void> {
+    return this.interactions.resolveAskUser(response, interactionId);
   }
 
   skills(): RuntimeSkillsSnapshot {

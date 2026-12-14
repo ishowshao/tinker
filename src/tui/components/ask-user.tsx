@@ -1,9 +1,11 @@
 import { Box, Text, useInput } from "ink";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type AskUserProps = {
   question: string;
   title?: string;
+  deadlineMs?: number;
+  onNavigate?(): void;
   dismissLabel?: string;
   options: readonly { readonly description: string }[];
   onSelect(selectedIndex: number): void;
@@ -17,6 +19,7 @@ export function AskUser(props: AskUserProps) {
     selection.current =
       (selection.current + offset + props.options.length) % props.options.length;
     setSelectedIndex(selection.current);
+    props.onNavigate?.();
   };
 
   useInput((input, key) => {
@@ -63,6 +66,19 @@ export function AskUser(props: AskUserProps) {
         ↑/↓ select · 1-{props.options.length} choose · Enter confirm · Esc{" "}
         {props.dismissLabel ?? "skip"}
       </Text>
+      {props.deadlineMs !== undefined && (
+        <AskUserCountdown key={props.deadlineMs} deadlineMs={props.deadlineMs} />
+      )}
     </Box>
   );
+}
+
+export function AskUserCountdown({ deadlineMs }: { deadlineMs: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const remaining = Math.max(0, Math.ceil((deadlineMs - now) / 1000));
+  return <Text dimColor>Agent will decide in {remaining}s</Text>;
 }

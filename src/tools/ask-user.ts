@@ -7,6 +7,9 @@ import {
   type ToolExecutor,
 } from "./types";
 
+const MIN_TIMEOUT = 30;
+const MAX_TIMEOUT = 300;
+
 export function createAskUserToolExecutor(): ToolExecutor {
   return defineToolExecutor("ask_user", {
     definition: {
@@ -19,6 +22,10 @@ export function createAskUserToolExecutor(): ToolExecutor {
           question: {
             type: "string",
             description: "The question shown to the user.",
+          },
+          timeoutSeconds: {
+            type: "integer",
+            description: `Optional timeout in seconds. Defaults to ${MAX_TIMEOUT}. Values are clamped to the range of ${MIN_TIMEOUT}–${MAX_TIMEOUT} seconds.`,
           },
           options: {
             type: "array",
@@ -54,9 +61,7 @@ export function createAskUserToolExecutor(): ToolExecutor {
       }
       const response = await context.askUser(parsed.request);
       throwIfTurnCancelled(context.signal);
-      return response.outcome === "selected"
-        ? { ok: true, outcome: "selected", answer: response.answer }
-        : { ok: true, outcome: "dismissed" };
+      return { ok: true, ...response };
     },
   });
 }
@@ -76,6 +81,10 @@ function parseAskUserArgs(
   if (args.options.length < 2 || args.options.length > 6) {
     return { ok: false, error: "AskUser options must contain between 2 and 6 items." };
   }
+  const timeout = args.timeoutSeconds === undefined ? MAX_TIMEOUT : args.timeoutSeconds;
+  if (typeof timeout !== "number" || !Number.isInteger(timeout)) {
+    return { ok: false, error: "AskUser timeoutSeconds must be an integer." };
+  }
   const options: { description: string }[] = [];
   for (const [index, option] of args.options.entries()) {
     if (!isRecord(option) || typeof option.description !== "string") {
@@ -90,6 +99,7 @@ function parseAskUserArgs(
     ok: true,
     request: Object.freeze({
       question: args.question,
+      timeoutSeconds: Math.min(MAX_TIMEOUT, Math.max(MIN_TIMEOUT, timeout)),
       options: Object.freeze(options.map((option) => Object.freeze(option))),
     }),
   };

@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import { rm } from "node:fs/promises";
+import { RuntimeInteractions } from "../agent/runtime-interactions";
+import { TurnCancelledError } from "../agent/turn-cancellation";
 import { createRuntimeSession } from "../agent/runtime-session";
 import { toolResultDisplayText } from "../agent/tool-result-content";
 import type {
@@ -12,6 +14,7 @@ import { createInput } from "./helpers/runtime-session-support";
 import { isolateTinkerHome } from "./helpers/workspace-storage-test-support";
 import {
   collectingEventSink,
+  createTestRuntime,
   deterministicIdFactory,
   TestModelClient,
   testModelOutput,
@@ -96,6 +99,99 @@ class AskUserModel extends TestModelClient {
 }
 
 describe("RuntimeSession user interactions", () => {
+  test("cancelling a pending question clears the timer and records only cancellation", async () => {
+    const outcomes: string[] = [];
+    const interactions = new RuntimeInteractions(undefined, async (event) => {
+      if (event.type === "tool.user_question.resolved" && "outcome" in event.data)
+        outcomes.push(event.data.outcome);
+    });
+    const controller = new AbortController();
+    const call = createTestRuntime().toolCall({
+      providerToolCallId: "cancel-ask",
+      name: "AskUser",
+      args: {},
+    });
+    jest.useFakeTimers();
+    try {
+      const before = jest.getTimerCount();
+      const answer = interactions.requestUserAnswer(
+        call,
+        {
+          question: "Which scope?",
+          options: [{ description: "Project" }, { description: "Global" }],
+          timeoutSeconds: 30,
+        },
+        controller.signal,
+      );
+      await Promise.resolve();
+      expect(jest.getTimerCount()).toBe(before + 1);
+      controller.abort(new TurnCancelledError("user"));
+      expect(await answer.catch((error: unknown) => error)).toBeInstanceOf(
+        TurnCancelledError,
+      );
+      expect(jest.getTimerCount()).toBe(before);
+      jest.advanceTimersByTime(30000);
+      expect(outcomes).toEqual(["cancelled"]);
+      expect(interactions.askUser().pending).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("resets the deadline and resumes the model once when AskUser times out", async () => {
+    const sink = collectingEventSink();
+    const model = new AskUserModel();
+    const input = { ...createInput(model, sink, "ask-timeout"), enableAskUser: true };
+    const session = await createRuntimeSession(input, {
+      idFactory: deterministicIdFactory("ask-timeout"),
+      loadMcpConfig: async () => undefined,
+    });
+    const controller = new AbortController();
+    try {
+      jest.useFakeTimers();
+      const pending = new Promise<void>((resolve) => {
+        const unsubscribe = session.subscribeAskUser(() => {
+          if (session.askUser().pending) {
+            unsubscribe();
+            resolve();
+          }
+        });
+      });
+      const completion = session.executeTurn({
+        userMessage: { role: "user", content: "configure it" },
+        signal: controller.signal,
+      });
+      await pending;
+      const first = session.askUser();
+      jest.advanceTimersByTime(299000);
+      session.resetAskUserTimeout(first.interactionId!);
+      expect(session.askUser().deadlineMs).toBe(first.deadlineMs! + 299000);
+      jest.advanceTimersByTime(299999);
+      expect(session.askUser().pending).toBeDefined();
+      jest.advanceTimersByTime(1);
+      expect(session.askUser().pending).toBeUndefined();
+      jest.useRealTimers();
+      expect(await completion).toMatchObject({ status: "completed" });
+      const message = model.inputs[1]?.messages.at(-1);
+      expect(
+        message?.role === "tool" && toolResultDisplayText(message.content),
+      ).toContain("The user did not respond within 300 seconds.");
+      expect(
+        sink.events
+          .filter((event) => event.type === "tool.user_question.resolved")
+          .map((event) => event.data),
+      ).toMatchObject([{ outcome: "timed_out", timeoutSeconds: 300 }]);
+      expect(
+        session.resolveAskUser({ outcome: "dismissed" }, first.interactionId),
+      ).rejects.toThrow("No AskUser");
+    } finally {
+      jest.useRealTimers();
+      controller.abort();
+      await session.dispose({ type: "oneshot_complete" });
+      await rm(input.workspaceRoot, { recursive: true });
+    }
+  });
+
   test("pauses for AskUser, resolves the selected option, and audits it", async () => {
     const sink = collectingEventSink();
     const model = new AskUserModel();
@@ -124,6 +220,7 @@ describe("RuntimeSession user interactions", () => {
       });
       await pending;
       expect(session.askUser().pending).toEqual({
+        timeoutSeconds: 300,
         question: "Which scope?",
         options: [{ description: "Current project" }, { description: "All projects" }],
       });

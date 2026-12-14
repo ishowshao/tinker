@@ -1,6 +1,7 @@
 import { Box, Text, useApp, useInput } from "ink";
 import { TextInput } from "@inkjs/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { AskUserCountdown } from "./components/ask-user";
 import { RemoteClient } from "../remote/client";
 import type { RemoteSessionInfo } from "../remote/protocol";
 
@@ -173,6 +174,12 @@ export function RemoteApp({ client }: { client: RemoteClient }) {
                 </Text>
               ))}
               <Text>/answer N or /dismiss</Text>
+              {view.interaction.deadlineMs !== undefined && (
+                <AskUserCountdown
+                  key={view.interaction.deadlineMs}
+                  deadlineMs={view.interaction.deadlineMs}
+                />
+              )}
             </Box>
           )}
           {view?.interaction?.kind === "confirmation" && (

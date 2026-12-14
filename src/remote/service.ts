@@ -30,6 +30,14 @@ import {
   type RemoteSessionInfo,
 } from "./protocol";
 
+const CONTROL_OPERATIONS = new Set<RemoteOperationInput["kind"]>([
+  "answer",
+  "reset_question_timeout",
+  "confirm",
+  "provider_retry",
+  "stop",
+]);
+
 export class RemoteService {
   private readonly workspaceEntries: RemoteWorkspaceConfig[];
   get workspaces(): readonly RemoteWorkspaceConfig[] {
@@ -300,9 +308,7 @@ export class RemoteService {
   }
 
   submit(input: RemoteOperationInput, device: string): Promise<OperationReceipt> {
-    const controls = ["answer", "confirm", "provider_retry", "stop"].includes(
-      input.kind,
-    );
+    const controls = CONTROL_OPERATIONS.has(input.kind);
     const admissionLimit =
       this.policy.maxPendingTurns +
       this.policy.maxLoadedSessions +
@@ -336,10 +342,7 @@ export class RemoteService {
     if (existing) return existing;
     if (this.stopping)
       throw new RemoteError(503, "SERVICE_STOPPING", "The local service is stopping.");
-    if (
-      this.draining &&
-      !["answer", "confirm", "provider_retry", "stop"].includes(input.kind)
-    )
+    if (this.draining && !CONTROL_OPERATIONS.has(input.kind))
       throw new RemoteError(
         503,
         "SERVICE_DRAINING",

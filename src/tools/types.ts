@@ -590,17 +590,18 @@ export type WaitRawResult =
     };
 
 export type AskUserRequest = {
+  readonly timeoutSeconds: number;
   readonly question: string;
   readonly options: readonly { readonly description: string }[];
 };
 
 export type AskUserResponse =
   | { readonly outcome: "selected"; readonly answer: string }
+  | { readonly outcome: "timed_out"; readonly timeoutSeconds: number }
   | { readonly outcome: "dismissed" };
 
 export type AskUserRawResult =
-  | { ok: true; outcome: "selected"; answer: string }
-  | { ok: true; outcome: "dismissed" }
+  | ({ ok: true } & AskUserResponse)
   | { ok: false; error: string };
 
 export type ToolRawResultByKind = {

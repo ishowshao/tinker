@@ -586,6 +586,33 @@ describe("tui event store", () => {
     expect(visibleTimelineItems(state).at(-1)?.text).toBe("Wait 5s -> done");
   });
 
+  test("shows an unattended AskUser timeout on the tool row without a user answer", () => {
+    let state = createInitialTuiState({
+      sessionId: "run-1",
+      modelName: "model",
+      workspaceRoot: "/tmp/workspace",
+    });
+    const call = {
+      providerToolCallId: "ask_1",
+      name: "AskUser",
+      args: { question: "Which scope?" },
+    };
+    state = applyAgentEvent(state, { type: "tool.started", call });
+    state = applyAgentEvent(state, {
+      type: "tool.user_question.resolved",
+      call,
+      outcome: "timed_out",
+    });
+    state = applyAgentEvent(state, {
+      type: "tool.raw_result",
+      call,
+      raw: { kind: "ask_user", ok: true, outcome: "timed_out", timeoutSeconds: 30 },
+    });
+    expect(visibleTimelineItems(state).at(-1)?.text).toBe(
+      "AskUser -> Which scope? · timed out after 30s",
+    );
+  });
+
   test("keeps the AskUser question in the tool row and the selection in the answer row", () => {
     let state = createInitialTuiState({
       sessionId: "run-1",

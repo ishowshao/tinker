@@ -107,6 +107,8 @@ class RemoteTuiSession {
         await tasks.operate({ kind: "yolo", enabled });
         await this.refreshNow();
       },
+      resetAskUserTimeout: (interactionId) =>
+        tasks.respond({ kind: "reset_question_timeout", interactionId }),
       resolveAskUser: async (response, interactionId) => {
         if (!interactionId) throw new Error("Question identity is required.");
         await tasks.respond({

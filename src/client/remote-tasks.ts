@@ -128,6 +128,7 @@ export class RemoteTasks {
 
   async respond(
     input:
+      | { kind: "reset_question_timeout"; interactionId: string }
       | { kind: "answer"; interactionId: string; selectedIndex: number | null }
       | { kind: "confirm"; interactionId: string; decision: "allow" | "deny" }
       | { kind: "provider_retry"; interactionId: string; decision: "retry" | "stop" },

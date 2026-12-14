@@ -1005,6 +1005,16 @@ export function App(props: AppProps) {
                 <AskUser
                   key={askUser.interactionId}
                   question={askUser.pending.question}
+                  deadlineMs={askUser.deadlineMs}
+                  onNavigate={() => {
+                    if (!askUser.interactionId || askUser.deadlineMs === undefined)
+                      return;
+                    void binding
+                      .resetAskUserTimeout(askUser.interactionId)
+                      .catch((error: unknown) =>
+                        setNotice(`Countdown reset failed: ${errorMessage(error)}`),
+                      );
+                  }}
                   options={askUser.pending.options}
                   onSelect={(selectedIndex) => {
                     void binding

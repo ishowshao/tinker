@@ -383,6 +383,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
         "This session already has eight queued requests.",
       );
     if (
+      input.kind === "reset_question_timeout" ||
       input.kind === "answer" ||
       input.kind === "confirm" ||
       input.kind === "provider_retry"
@@ -391,6 +392,7 @@ export class HostedSession implements EventSink, AssistantTextDeltaSink {
       if (
         !pending ||
         pending.id !== input.interactionId ||
+        (input.kind === "reset_question_timeout" && !this.runtime?.askUser().pending) ||
         pending.kind !== (input.kind === "confirm" ? "confirmation" : "question") ||
         (input.kind === "provider_retry" && !this.runtime?.providerRetry().pending)
       )
@@ -644,6 +646,8 @@ Follow the user's latest instructions. Use TaskOutput for the task log.`;
                   ? "retry"
                   : "stop",
             );
+          } else if (input.kind === "reset_question_timeout") {
+            this.runtime!.resetAskUserTimeout(this.runtime!.askUser().interactionId!);
           } else if (input.kind === "answer") {
             await this.runtime!.resolveAskUser(
               input.selectedIndex === null
@@ -704,6 +708,12 @@ Follow the user's latest instructions. Use TaskOutput for the task log.`;
                   { description: "End this turn" },
                 ],
               };
+      }
+      if (question && this.activity.interaction?.kind === "question") {
+        this.activity.interaction = {
+          ...this.activity.interaction,
+          deadlineMs: this.runtime?.askUser().deadlineMs,
+        };
       }
       this.activity.status = "waiting_input";
     } else {

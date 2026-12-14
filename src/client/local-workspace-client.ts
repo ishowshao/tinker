@@ -228,7 +228,9 @@ export function createLocalSessionBinding<View>(input: {
         input.runtimeSession.resolveProviderRetry(requestId, decision),
       askUser: () => input.runtimeSession.askUser(),
       subscribeAskUser: (listener) => input.runtimeSession.subscribeAskUser(listener),
-      resolveAskUser: (response) => input.runtimeSession.resolveAskUser(response),
+      resetAskUserTimeout: async (id) => input.runtimeSession.resetAskUserTimeout(id),
+      resolveAskUser: (response, id) =>
+        input.runtimeSession.resolveAskUser(response, id),
     },
   };
 }

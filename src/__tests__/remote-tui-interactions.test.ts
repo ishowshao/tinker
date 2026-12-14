@@ -33,9 +33,13 @@ for (const mode of ["question", "confirmation"] as const) {
       b = await createRemoteTuiClient(f.clientConfig, "test", f.sessionId);
       expect(pending().interactionId).toBe(first);
       const binding = b.client.getBinding();
-      if (mode === "question")
+      if (mode === "question") {
+        const deadline = binding.askUser().deadlineMs!;
+        await binding.resetAskUserTimeout(first);
+        await until(() => binding.askUser().deadlineMs! > deadline);
+        expect(binding.askUser().interactionId).toBe(first);
         await binding.resolveAskUser({ outcome: "selected", selectedIndex: 1 }, first);
-      else await binding.resolveBashConfirmation("deny", first);
+      } else await binding.resolveBashConfirmation("deny", first);
       const second = await until(() => {
         const id = pending().interactionId;
         return id && id !== first ? id : undefined;

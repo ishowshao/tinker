@@ -370,11 +370,13 @@ export type AgentEventDataMap = {
     durationMs: number;
   };
   "tool.user_question.requested": {
+    timeoutSeconds: number;
     question: string;
     options: readonly { description: string }[];
   };
   "tool.user_question.resolved":
     | { outcome: "selected"; answer: string; durationMs: number }
+    | { outcome: "timed_out"; timeoutSeconds: number; durationMs: number }
     | { outcome: "dismissed"; durationMs: number }
     | { outcome: "cancelled"; durationMs: number };
   "agent.iteration.finished": {

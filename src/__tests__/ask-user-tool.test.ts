@@ -36,6 +36,7 @@ describe("AskUser tool", () => {
       },
     );
     expect(request).toEqual({
+      timeoutSeconds: 300,
       question: "Which scope?",
       options: [{ description: "Current project" }, { description: "All projects" }],
     });
@@ -48,6 +49,42 @@ describe("AskUser tool", () => {
     expect(new ObservationBuilder().build({ call, raw }).displayText).toBe(
       "User selected: All projects",
     );
+  });
+
+  test("clamps timeouts and reports the effective wait without choosing an option", async () => {
+    for (const [timeoutSeconds, expected] of [
+      [-1, 30],
+      [10, 30],
+      [30, 30],
+      [60, 60],
+      [300, 300],
+      [600, 300],
+    ]) {
+      const raw = await createAskUserToolExecutor().execute(
+        {
+          question: "Q",
+          options: [{ description: "A" }, { description: "B" }],
+          timeoutSeconds,
+        },
+        call,
+        {
+          signal: new AbortController().signal,
+          askUser: async (request) => ({
+            outcome: "timed_out",
+            timeoutSeconds: request.timeoutSeconds,
+          }),
+        },
+      );
+      expect(raw).toEqual({
+        kind: "ask_user",
+        ok: true,
+        outcome: "timed_out",
+        timeoutSeconds: expected,
+      });
+      const text = new ObservationBuilder().build({ call, raw }).displayText;
+      expect(text).toContain(`The user did not respond within ${expected} seconds.`);
+      expect(text).toContain("continue working");
+    }
   });
 
   test("returns a successful dismissed result", async () => {

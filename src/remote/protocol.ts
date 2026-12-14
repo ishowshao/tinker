@@ -41,6 +41,7 @@ export type RemoteOperationInput = { requestId: string } & (
     }
   | { kind: "follow_up"; sessionId: string; targetRequestId: string; prompt: string }
   | { kind: "stop"; sessionId: string; targetRequestId: string }
+  | { kind: "reset_question_timeout"; sessionId: string; interactionId: string }
   | {
       kind: "answer";
       sessionId: string;
@@ -89,6 +90,7 @@ export type RemoteInteraction =
   | {
       id: string;
       kind: "question";
+      deadlineMs?: number;
       question: string;
       options: readonly { description: string }[];
     }
@@ -263,6 +265,14 @@ export function parseOperation(value: unknown): RemoteOperationInput {
         sessionId: sessionId(),
         interactionId: requireId(object.interactionId, "interactionId", true),
         decision: object.decision,
+      };
+      break;
+    case "reset_question_timeout":
+      result = {
+        requestId,
+        kind,
+        sessionId: sessionId(),
+        interactionId: requireId(object.interactionId, "interactionId", true),
       };
       break;
     case "answer": {

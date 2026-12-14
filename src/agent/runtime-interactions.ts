@@ -23,7 +23,8 @@ export class RuntimeInteractions {
     readonly call: ToolCallIdentity;
     readonly resolve: (response: AskUserResponse) => void;
     readonly reject: (error: unknown) => void;
-    readonly removeAbortListener: () => void;
+    readonly cleanup: () => void;
+    readonly restart: () => void;
   };
 
   private pendingBashConfirmation?: {
@@ -185,9 +186,22 @@ export class RuntimeInteractions {
     return () => this.askUserListeners.delete(listener);
   }
 
-  async resolveAskUser(response: AskUserResolution): Promise<void> {
+  resetAskUserTimeout(interactionId: string): void {
+    if (this.askUserSnapshot.interactionId !== interactionId || !this.pendingAskUser) {
+      throw new Error("This AskUser question is no longer pending.");
+    }
+    this.pendingAskUser.restart();
+  }
+
+  async resolveAskUser(
+    response: AskUserResolution,
+    interactionId?: string,
+  ): Promise<void> {
     const pending = this.pendingAskUser;
-    if (pending === undefined) {
+    if (
+      pending === undefined ||
+      (interactionId !== undefined && interactionId !== pending.call.toolCallId)
+    ) {
       throw new Error("No AskUser question is pending.");
     }
     let result: AskUserResponse;
@@ -203,19 +217,31 @@ export class RuntimeInteractions {
     } else {
       result = { outcome: "dismissed" };
     }
+    await this.finishAskUser(result);
+  }
+
+  private async finishAskUser(result: AskUserResponse): Promise<void> {
+    const pending = this.pendingAskUser;
+    if (!pending) return;
     this.pendingAskUser = undefined;
     this.askUserSnapshot = Object.freeze({});
-    pending.removeAbortListener();
-    await this.append({
-      type: "tool.user_question.resolved",
-      ...pending.call,
-      data: {
-        ...result,
-        durationMs: Date.now() - pending.startedAt,
-      },
-    });
-    pending.resolve(result);
-    this.notifyAskUserListeners();
+    pending.cleanup();
+    try {
+      await this.append({
+        type: "tool.user_question.resolved",
+        ...pending.call,
+        data: {
+          ...result,
+          durationMs: Date.now() - pending.startedAt,
+        },
+      });
+      pending.resolve(result);
+    } catch (error) {
+      pending.reject(error);
+      throw error;
+    } finally {
+      this.notifyAskUserListeners();
+    }
   }
 
   async requestUserAnswer(
@@ -244,6 +270,7 @@ export class RuntimeInteractions {
         if (pending?.call.toolCallId !== call.toolCallId) {
           return;
         }
+        pending.cleanup();
         this.pendingAskUser = undefined;
         this.askUserSnapshot = Object.freeze({});
         void this.append({
@@ -261,22 +288,44 @@ export class RuntimeInteractions {
       signal.addEventListener("abort", onAbort, { once: true });
       const immutableRequest = Object.freeze({
         question: request.question,
+        timeoutSeconds: request.timeoutSeconds,
         options: Object.freeze(
           request.options.map((option) =>
             Object.freeze({ description: option.description }),
           ),
         ),
       });
+      let timer: ReturnType<typeof setTimeout>;
+      const restart = () => {
+        clearTimeout(timer);
+        const delay = request.timeoutSeconds * 1000;
+        timer = setTimeout(() => {
+          if (this.pendingAskUser?.call !== call) return;
+          void this.finishAskUser({
+            outcome: "timed_out",
+            timeoutSeconds: request.timeoutSeconds,
+          }).catch(reject);
+        }, delay);
+        this.askUserSnapshot = Object.freeze({
+          pending: immutableRequest,
+          deadlineMs: Date.now() + delay,
+          interactionId: call.toolCallId,
+        });
+        this.notifyAskUserListeners();
+      };
       this.pendingAskUser = {
         request: immutableRequest,
         startedAt,
         call,
         resolve,
         reject,
-        removeAbortListener: () => signal.removeEventListener("abort", onAbort),
+        restart,
+        cleanup: () => {
+          clearTimeout(timer);
+          signal.removeEventListener("abort", onAbort);
+        },
       };
-      this.askUserSnapshot = Object.freeze({ pending: immutableRequest });
-      this.notifyAskUserListeners();
+      restart();
       if (signal.aborted) {
         onAbort();
       }
